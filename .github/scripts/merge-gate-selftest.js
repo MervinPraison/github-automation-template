@@ -270,7 +270,7 @@ assert('issues event never blocks', !mg.hasBlockingClaudeRunForPr(
   'my-branch'
 ));
 
-// Conflict rebase clears after bot completion + FINAL on HEAD (within 12h cooldown)
+// Conflict rebase clears after bot completion and a FINAL reply on HEAD.
 const conflictNowMs = Date.now();
 const conflictIso = (offsetMs) => new Date(conflictNowMs + offsetMs).toISOString();
 const conflictTrigger = {
@@ -291,7 +291,11 @@ const finalAfterRebase = {
 const headAfterRebase = conflictIso(-21 * 60 * 1000);
 const rebaseComments = [conflictTrigger, rebaseDone, finalAfterRebase];
 assert('conflict blocks before rebase done', mg.hasRecentConflictComment([conflictTrigger], headAfterRebase));
-assert('conflict clears after rebase + FINAL on HEAD', !mg.hasRecentConflictComment(rebaseComments, headAfterRebase));
+assert('conflict stays blocked until FINAL replies', mg.hasRecentConflictComment(rebaseComments, headAfterRebase));
+assert('conflict clears after rebase + FINAL reply on HEAD', !mg.hasRecentConflictComment([
+  ...rebaseComments,
+  { ...triageFinalReview, created_at: conflictIso(-19 * 60 * 1000) },
+], headAfterRebase));
 assert('conflict still blocks without FINAL on HEAD', mg.hasRecentConflictComment(
   [conflictTrigger, rebaseDone],
   headAfterRebase
@@ -465,6 +469,72 @@ const asyncTests = (async () => {
   const mixed = await mg.listPrNumbersForMergeGateScan(
     fakeGithub({ [mg.MERGE_READY_LABEL]: [pr(30), pr(10)], [mg.BLOCKED_MERGE_GATE_LABEL]: [pr(10)] }, []), 'o', 'r', null);
   assert('merge-ready plus held-out PRs are both scanned (deduped)', mixed.join(',') === '10,30');
+
+  const minute = 60 * 1000;
+  const head = iso(nowMs - 10 * minute);
+  const trigger = { ...firstFinal, created_at: iso(nowMs - 4 * minute) };
+  const reply = { ...triageFinalReview, created_at: iso(nowMs - 3 * minute) };
+  const sha = 'a'.repeat(40);
+  const cooldown = 'recent @claude within 35min';
+  async function evaluate(comments, { headTime = head, runs = [], labels = [], reviews = [], conclusion = 'success' } = {}) {
+    const data = (value) => async () => ({ data: value });
+    const github = {
+      graphql: async () => ({ repository: { pullRequest: {
+        mergeStateStatus: 'CLEAN', headRefOid: sha, headRef: { repository: { nameWithOwner: 'o/r' } },
+        closingIssuesReferences: { nodes: [], pageInfo: { hasNextPage: false } },
+      } } }),
+      paginate: async (method, params) => (await method(params)).data,
+      rest: {
+        actions: { listWorkflowRuns: data({ workflow_runs: runs }) },
+        checks: { listForRef: data({ check_runs: [{ name: 'nav-check', head_sha: sha, status: 'completed', conclusion }] }) },
+        issues: {
+          get: data({ labels: labels.map((name) => ({ name })) }),
+          listComments: data(comments),
+          listEventsForTimeline: data([]),
+        },
+        pulls: {
+          get: data({ number: 42, state: 'open', mergeable: true, user: { login: 'MervinPraison' },
+            head: { sha, ref: 'docs/update', repo: { full_name: 'o/r' } } }),
+          listCommits: data([{ commit: { committer: { date: headTime } } }]),
+          listFiles: data([{ filename: 'docs/features/example.mdx', additions: 2 }]),
+          listReviewComments: data([]),
+          listReviews: data(reviews),
+        },
+        repos: { getCollaboratorPermissionLevel: data({ permission: 'write' }) },
+      },
+    };
+    return mg.evaluatePipelineQuiescent(github, 'o', 'r', 42);
+  }
+
+  const completed = [trigger, reply];
+  assert('completed FINAL can start gate assessment inside the cooldown', (await evaluate(completed)).ready);
+  assert('a FINAL reply does not supply a merge-gate verdict', mg.findMergeGateVerdict(completed, null, head) === null);
+  assert('pending FINAL still has the cooldown', (await evaluate([trigger])).reasons.includes(cooldown));
+  const expiredTrigger = { ...trigger, created_at: iso(nowMs - 40 * minute) };
+  const earlierHead = iso(nowMs - 45 * minute);
+  assert('an expired cooldown cannot substitute for a FINAL reply',
+    (await evaluate([expiredTrigger], { headTime: earlierHead })).reasons.includes('FINAL Claude not complete on HEAD'));
+  assert('a FINAL reply from a human trigger account does not complete automation',
+    (await evaluate([trigger, { ...reply, user: trigger.user }])).reasons.includes('FINAL Claude not complete on HEAD'));
+  assert('a FINAL reply from before the current head does not complete review',
+    (await evaluate(completed, { headTime: iso(nowMs - minute) })).reasons.includes('stale FINAL after new commits (needs @claude re-review)'));
+  const newerTrigger = { ...trigger, created_at: iso(nowMs - 2 * minute) };
+  assert('a newer FINAL request needs its own reply',
+    (await evaluate([...completed, newerTrigger])).reasons.includes('FINAL Claude not complete on HEAD'));
+  const concurrentFinal = { ...trigger, created_at: iso(nowMs - 3.5 * minute) };
+  assert('overlapping FINAL requests keep the cooldown',
+    (await evaluate([trigger, concurrentFinal, reply])).reasons.includes(cooldown));
+  assert('unrelated Claude work still gets a cooldown',
+    (await evaluate([...completed, { ...newerTrigger, body: '@claude please fix the example' }])).reasons.includes(cooldown));
+  assert('active workflow still blocks after a FINAL reply',
+    (await evaluate(completed, { runs: [{ event: 'issue_comment', head_branch: 'docs/update' }] })).reasons.includes('claude.yml in progress'));
+  assert('manual review label still blocks after a FINAL reply',
+    (await evaluate(completed, { labels: ['needs-manual-review'] })).reasons.includes('manual-only label: needs-manual-review'));
+  assert('failed CI still blocks after a FINAL reply',
+    (await evaluate(completed, { conclusion: 'failure' })).reasons.includes('CI not green on HEAD'));
+  assert('requested changes still block after a FINAL reply',
+    (await evaluate(completed, { reviews: [{ user: trigger.user, state: 'CHANGES_REQUESTED', submitted_at: reply.created_at }] }))
+      .reasons.includes('CHANGES_REQUESTED review'));
 })();
 
 asyncTests.then(() => process.exit(failed ? 1 : 0)).catch((err) => {

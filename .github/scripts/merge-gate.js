@@ -135,14 +135,18 @@ function isClaudeFinalReplyComment(c) {
   return FINAL_REPLY_MARKERS.some((re) => re.test(body));
 }
 
-function hasRecentClaudeTrigger(comments, minutes = 35) {
+function recentClaudeTriggers(comments, minutes = 35) {
   const cutoff = Date.now() - minutes * 60 * 1000;
-  return comments.some((c) => {
+  return comments.filter((c) => {
     if (!CLAUDE_TRIGGER_LOGINS.includes(c.user.login)) return false;
     if (isClaudeTriggerNoise(c)) return false;
     if (!(c.body || '').includes('@claude')) return false;
     return new Date(c.created_at).getTime() > cutoff;
   });
+}
+
+function hasRecentClaudeTrigger(comments, minutes = 35) {
+  return recentClaudeTriggers(comments, minutes).length > 0;
 }
 
 function isConflictRebaseTriggerComment(c) {
@@ -357,9 +361,20 @@ function shouldSkipStaleFinalRecovery(comments, headPushedAt, headPusherLogin = 
 }
 
 function finalClaudeCompletedOnSha(comments, headPushedAt) {
-  if (!hasFinalClaudeReviewTrigger(comments)) return false;
-  if (isStaleFinalAfterPush(comments, headPushedAt)) return false;
-  return true;
+  const headTime = Date.parse(headPushedAt);
+  if (!Number.isFinite(headTime)) return false;
+  const finalTimes = comments.filter(isFinalClaudeTriggerComment).map((c) => Date.parse(c.created_at));
+  const latestFinalTime = Math.max(...finalTimes);
+  if (!Number.isFinite(latestFinalTime)) return false;
+
+  // A request by itself cannot complete FINAL. Require a review reply from
+  // the automation after both the latest request and the current head.
+  const replyFloor = Math.max(latestFinalTime, headTime);
+  return comments.some((c) =>
+    isClaudeAutomationLogin(c.user?.login) &&
+    isClaudeFinalReplyComment(c) &&
+    Date.parse(c.created_at) > replyFloor
+  );
 }
 
 const FINAL_CLAUDE_REVIEW_BODY =
@@ -842,7 +857,13 @@ async function evaluatePipelineQuiescent(github, owner, repo, prNumber, core, op
   if (hasRecentConflictComment(ctx.comments, ctx.headPushedAt)) {
     reasons.push('recent merge-conflict @claude');
   }
-  if (!skipRecentClaudeCooldown && hasRecentClaudeTrigger(ctx.comments, 35)) {
+  const finalReviewComplete = finalClaudeCompletedOnSha(ctx.comments, ctx.headPushedAt);
+  const recentTriggers = skipRecentClaudeCooldown ? [] : recentClaudeTriggers(ctx.comments);
+  // A completed FINAL can start assessment when it was the only recent task.
+  // Other requests and overlapping reviews still need the usual cooldown.
+  const onlyCompletedFinal = finalReviewComplete && recentTriggers.length === 1 &&
+    isFinalClaudeTriggerComment(recentTriggers[0]);
+  if (recentTriggers.length > 0 && !onlyCompletedFinal) {
     const verdictOnHead = findMergeGateVerdict(ctx.comments, null, ctx.headPushedAt) !== null;
     if (!verdictOnHead) reasons.push('recent @claude within 35min');
   }
@@ -854,7 +875,7 @@ async function evaluatePipelineQuiescent(github, owner, repo, prNumber, core, op
   const checksOk = await allChecksGreenOnSha(github, owner, repo, ctx.headSha, core);
   if (!checksOk) reasons.push('CI not green on HEAD');
 
-  if (!finalClaudeCompletedOnSha(ctx.comments, ctx.headPushedAt)) {
+  if (!finalReviewComplete) {
     if (!hasFinalClaudeReviewTrigger(ctx.comments)) {
       reasons.push('no FINAL Claude review trigger');
     } else if (isStaleFinalAfterPush(ctx.comments, ctx.headPushedAt)) {
