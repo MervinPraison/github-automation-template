@@ -13,6 +13,7 @@ fs.writeFileSync(path.join(dir, 'claude'), `#!/usr/bin/env bash
 case "$CLAUDE_CODE_OAUTH_TOKEN" in
   good*) echo OK ;;
   limited*) echo "You've hit your limit · resets 1:21pm (UTC)"; exit 1 ;;
+  quiet*) echo "You've hit your limit · resets 1:21pm (UTC)" ;;
   revoked*) echo "Failed to authenticate. API Error: 401 OAuth token has been revoked."; exit 1 ;;
   *) echo "API Error: 529 Overloaded."; exit 1 ;;
 esac
@@ -42,7 +43,7 @@ function pick(primary, secondary, active = 'primary') {
 try {
   assert.strictEqual(pick('good-a', 'good-b'), 'good-a slot=primary');
   assert.strictEqual(pick('good-a', 'good-b', 'secondary'), 'good-b slot=secondary');
-  for (const state of ['limited', 'revoked', 'busy']) {
+  for (const state of ['limited', 'quiet', 'revoked', 'busy']) {
     assert.strictEqual(pick(`${state}-a`, 'good-b'), 'good-b slot=secondary');
   }
   assert.strictEqual(pick('limited-a', 'limited-b'), 'limited-a slot=primary-unprobed');

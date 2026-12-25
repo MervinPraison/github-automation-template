@@ -2,7 +2,7 @@
 
 Central **hub** for GitHub automation stacks. Target repos install **thin caller workflows** (~7 files + `gate-config.js`) that reference reusable workflows in this repo — the closest GitHub equivalent to GitLab `include:`.
 
-**Current version:** `v1.1.23` (hub mode, default)  
+**Current version:** `v1.1.24` (hub mode, default)  
 **Repo:** https://github.com/MervinPraison/github-automation-template (private)
 
 > **For agents and step-by-step rollout:** see [AGENTS.md](AGENTS.md)
