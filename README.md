@@ -2,7 +2,7 @@
 
 Central **hub** for GitHub automation stacks. Target repos install **thin caller workflows** (~7 files + `gate-config.js`) that reference reusable workflows in this repo — the closest GitHub equivalent to GitLab `include:`.
 
-**Current version:** `v1.1.22` (hub mode, default)  
+**Current version:** `v1.1.23` (hub mode, default)  
 **Repo:** https://github.com/MervinPraison/github-automation-template (private)
 
 > **For agents and step-by-step rollout:** see [AGENTS.md](AGENTS.md)
@@ -213,7 +213,7 @@ jobs:
 | `CLAUDE_CODE_OAUTH_TOKEN_B` | Claude Code OAuth (secondary backup) |
 | `GH_TOKEN` | PAT as maintainer — chains `@claude` between workflows (`GITHUB_TOKEN` alone cannot) |
 
-**Repo variable:** `CLAUDE_OAUTH_ACTIVE` — `primary` (default) or `secondary`. Workflows probe the active slot and fail over on 401/429 (v1.1.8+).
+**Repo variable:** `CLAUDE_OAUTH_ACTIVE` — `primary` (default) or `secondary`. Workflows check the active slot with a short Claude Code request and move to the other one when it is at its usage limit or revoked (v1.1.23+).
 
 ---
 
