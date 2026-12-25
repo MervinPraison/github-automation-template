@@ -47,6 +47,7 @@ try {
   }
   assert.strictEqual(pick('limited-a', 'limited-b'), 'limited-a slot=primary-unprobed');
   assert.strictEqual(pick('revoked-a', 'limited-b'), 'limited-b slot=secondary-unprobed');
+  assert.strictEqual(pick('limited-a', 'busy-b'), 'busy-b slot=secondary-unprobed');
   assert.strictEqual(pick('revoked-a', 'revoked-b'), 'revoked-a slot=primary-unprobed');
   assert.strictEqual(pick('', ''), 'exit 1');
   console.log('ok: oauth-pick-token');
