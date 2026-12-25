@@ -10,7 +10,7 @@ Guide for humans and AI agents: how to add the **claude** automation stack from 
 |------|-------|
 | Hub repo | `MervinPraison/github-automation-template` |
 | Current stack | `claude` (issue→PR→review→merge gate) |
-| Current version | `v1.1.15` (see `stacks/claude/VERSION`) |
+| Current version | `v1.1.22` (see `stacks/claude/VERSION`) |
 | Default install mode | **hub** — thin callers + central callables |
 | Legacy mode | **copy** — full `.github/` copied to target |
 

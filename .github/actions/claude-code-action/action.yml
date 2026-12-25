@@ -29,6 +29,7 @@ inputs:
   model:
     description: "Model to use (provider-specific format required for Bedrock/Vertex)"
     required: false
+    default: "claude-opus-5-6"
   use_bedrock:
     description: "Use Amazon Bedrock with OIDC authentication instead of direct Anthropic API"
     required: false
@@ -73,7 +74,7 @@ runs:
         export INSTALLED
         node -e "
           const installed = process.env.INSTALLED;
-          const min = '2.1.280';
+          const min = '2.1.354';
           const parts = (v) => v.split('.').map(Number);
           const gte = (a, b) => {
             const A = parts(a); const B = parts(b);
@@ -252,9 +253,10 @@ runs:
         INPUT_ALLOWED_TOOLS: ${{ inputs.allowed_tools }}
         INPUT_DISALLOWED_TOOLS: ${{ inputs.disallowed_tools }}
         INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
-        CLAUDE_CODE_SUBAGENT_MODEL: inherit
-        ANTHROPIC_DEFAULT_OPUS_MODEL: claude-opus-5-5
-        ANTHROPIC_DEFAULT_SONNET_MODEL: claude-sonnet-5-5
+        CLAUDE_CODE_SUBAGENT_MODEL: claude-opus-5-6
+        CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1"
+        ANTHROPIC_DEFAULT_OPUS_MODEL: claude-opus-5-6
+        ANTHROPIC_DEFAULT_SONNET_MODEL: claude-opus-5-6
       run: |
         echo "🚀 Running Claude Code with GitHub context..."
         
