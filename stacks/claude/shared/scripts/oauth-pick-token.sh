@@ -29,6 +29,7 @@ probe_token() {
     -H "content-type: application/json" \
     -d "$body" 2>/dev/null || echo "000")
 
+  PROBE_CODE=$http_code
   body_resp=$(cat "$tmp")
   rm -f "$tmp"
 
@@ -57,11 +58,19 @@ try_token() {
     SELECTED_TOKEN=$token
     return 0
   fi
+  # A token at its usage limit is still valid, so remember the first one.
+  if [[ -z "$LIMITED_TOKEN" && "$PROBE_CODE" =~ ^(429|529)$ ]]; then
+    LIMITED_SLOT=$slot
+    LIMITED_TOKEN=$token
+  fi
   return 1
 }
 
 SELECTED_SLOT=""
 SELECTED_TOKEN=""
+LIMITED_SLOT=""
+LIMITED_TOKEN=""
+PROBE_CODE=""
 
 if [[ "$PREFERRED" == "primary" ]]; then
   try_token primary "$PRIMARY" || try_token secondary "$SECONDARY" || true
@@ -69,7 +78,11 @@ else
   try_token secondary "$SECONDARY" || try_token primary "$PRIMARY" || true
 fi
 
-if [[ -z "$SELECTED_TOKEN" ]]; then
+if [[ -z "$SELECTED_TOKEN" && -n "$LIMITED_TOKEN" ]]; then
+  SELECTED_TOKEN="$LIMITED_TOKEN"
+  SELECTED_SLOT="${LIMITED_SLOT}-unprobed"
+  echo "::warning::OAuth probe failed for all tokens; using ${SELECTED_SLOT}"
+elif [[ -z "$SELECTED_TOKEN" ]]; then
   if [[ "$PREFERRED" == "primary" && -n "$PRIMARY" ]]; then
     SELECTED_TOKEN="$PRIMARY"
     SELECTED_SLOT="primary-unprobed"
