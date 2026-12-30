@@ -11,6 +11,10 @@ inputs:
     description: Preferred slot — primary or secondary (repo variable CLAUDE_OAUTH_ACTIVE)
     required: false
     default: primary
+  model:
+    description: Model the check asks, the same one the jobs use
+    required: false
+    default: claude-opus-5-6
 outputs:
   token:
     description: Selected OAuth token
@@ -27,6 +31,7 @@ runs:
         CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.token_primary }}
         CLAUDE_CODE_OAUTH_TOKEN_B: ${{ inputs.token_secondary }}
         CLAUDE_OAUTH_ACTIVE: ${{ inputs.active_slot }}
+        CLAUDE_PROBE_MODEL: ${{ inputs.model }}
       run: |
         if [[ -n "${HUB_SCRIPTS:-}" && -f "${HUB_SCRIPTS}/oauth-pick-token.sh" ]]; then
           SCRIPT="${HUB_SCRIPTS}/oauth-pick-token.sh"

@@ -336,6 +336,21 @@ function testActionInputs(workflowFiles, actionFile) {
   }
 }
 
+/** One model per run: a caller's `model` input reaches the main agent and its sub-agents. */
+function testModelInput(actionFile) {
+  const action = fs.readFileSync(actionFile, 'utf8');
+  for (const name of ['CLAUDE_CODE_SUBAGENT_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL']) {
+    assert(`action: ${name} follows the model input`, action.includes(`${name}: \${{ inputs.model }}`));
+  }
+  for (const file of ['claude-assistant-callable.yml', 'claude-merge-gate-callable.yml']) {
+    const wf = path.resolve(__dirname, '../workflows', file);
+    if (!fs.existsSync(wf)) continue; // copy-mode layouts have no callables
+    const text = fs.readFileSync(wf, 'utf8');
+    assert(`${file}: model input defaults to Opus`, /\n {6}model:\n(?: {8}.*\n)*? {8}default: claude-opus-5-6\n/.test(text));
+    assert(`${file}: passes the model input to Claude`, text.includes('\n          model: ${{ inputs.model }}\n'));
+  }
+}
+
 (async () => {
   const workflows = existing(WORKFLOW_CANDIDATES);
   if (workflows.length === 0) {
@@ -352,6 +367,7 @@ function testActionInputs(workflowFiles, actionFile) {
     const dirs = [...new Set(workflows.map((f) => path.dirname(f)))];
     const all = dirs.flatMap((d) => fs.readdirSync(d).filter((f) => /\.ya?ml(\.tmpl)?$/.test(f)).map((f) => path.join(d, f)));
     testActionInputs(all, actions[0]);
+    testModelInput(actions[0]);
   }
   process.exit(failed ? 1 : 0);
 })().catch((err) => {
