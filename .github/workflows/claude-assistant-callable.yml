@@ -6,6 +6,10 @@ on:
       hub_ref:
         type: string
         default: v1.1.0
+      model:
+        description: Model for the main agent and its sub-agents
+        type: string
+        default: claude-opus-5-6
     secrets:
       GH_TOKEN:
         required: false
@@ -466,12 +470,13 @@ jobs:
           token_primary: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           token_secondary: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_B }}
           active_slot: ${{ vars.CLAUDE_OAUTH_ACTIVE != '' && vars.CLAUDE_OAUTH_ACTIVE || 'primary' }}
+          model: ${{ inputs.model }}
 
       - uses: ./_hub/.github/actions/claude-code-action
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || steps.app-token-fork.outputs.token }}
-          ANTHROPIC_DEFAULT_OPUS_MODEL: claude-opus-5-6
-          ANTHROPIC_DEFAULT_SONNET_MODEL: claude-opus-5-6
+          ANTHROPIC_DEFAULT_OPUS_MODEL: ${{ inputs.model }}
+          ANTHROPIC_DEFAULT_SONNET_MODEL: ${{ inputs.model }}
           CLAUDE_CODE_EFFORT_LEVEL: high
           CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH: "1"
           # Wait for sub-agents, so that there is one final answer.
@@ -482,7 +487,7 @@ jobs:
           disallowed_tools: ${{ steps.check_fork.outputs.is_fork == 'true' && 'Bash,Edit,Write,Replace,NotebookEdit,Read,View,Glob,Grep,LS,GlobTool,GrepTool,BatchTool,Task,WebFetch,WebSearch,mcp__github__update_issue,mcp__github__create_issue,mcp__github__create_or_update_file,mcp__github__push_files,mcp__github__delete_file,mcp__github__create_branch,mcp__github__create_repository,mcp__github__fork_repository,mcp__github__create_pull_request,mcp__github__update_pull_request,mcp__github__update_pull_request_branch,mcp__github__merge_pull_request,mcp__github__create_pull_request_review,mcp__github__add_pull_request_review_comment' || '' }}
           claude_code_oauth_token: ${{ steps.oauth.outputs.token }}
           github_token: ${{ steps.app-token.outputs.token || steps.app-token-fork.outputs.token }}
-          model: claude-opus-5-6
+          model: ${{ inputs.model }}
           trigger_phrase: "@claude"
 
           direct_prompt: |

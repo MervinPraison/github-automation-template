@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pick a working Claude Code OAuth token: the preferred one, or the next one
 # when it is at its usage limit or revoked. Needs the `claude` command.
-# Env: CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CODE_OAUTH_TOKEN_B, CLAUDE_CODE_OAUTH_TOKEN_C, CLAUDE_OAUTH_ACTIVE
+# Env: CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CODE_OAUTH_TOKEN_B, CLAUDE_CODE_OAUTH_TOKEN_C, CLAUDE_OAUTH_ACTIVE,
+#      CLAUDE_PROBE_MODEL (optional)
 # Out: GITHUB_OUTPUT token, slot
 set -euo pipefail
 
@@ -28,7 +29,7 @@ probe_token() {
     cd "$dir"
     unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN_B CLAUDE_CODE_OAUTH_TOKEN_C
     export CLAUDE_CODE_OAUTH_TOKEN="$1" CLAUDE_CONFIG_DIR="$dir/config" CLAUDE_CODE_MAX_RETRIES=5
-    timeout -k 5 60 claude -p --model claude-opus-5-6 --effort low --tools "" \
+    timeout -k 5 60 claude -p --model "${CLAUDE_PROBE_MODEL:-claude-opus-5-6}" --effort low --tools "" \
       --system-prompt "Reply with OK." --setting-sources "" --strict-mcp-config \
       --no-session-persistence --disable-slash-commands OK < /dev/null
   ) > "$dir/out" 2>&1 && ! grep -qiE 'api error|hit your .*limit' "$dir/out"; then

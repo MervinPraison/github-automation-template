@@ -11,13 +11,15 @@ const script = path.join(__dirname, 'oauth-pick-token.sh');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pick-token-'));
 fs.writeFileSync(path.join(dir, 'claude'), `#!/usr/bin/env bash
 case "$CLAUDE_CODE_OAUTH_TOKEN" in
-  good*) echo OK ;;
+  good*) echo OK; printf '%s\\n' "$*" >> "$(dirname "$0")/args" ;;
   limited*) echo "You've hit your limit · resets 1:21pm (UTC)"; exit 1 ;;
   quiet*) echo "You've hit your limit · resets 1:21pm (UTC)" ;;
   revoked*) echo "Failed to authenticate. API Error: 401 OAuth token has been revoked."; exit 1 ;;
   *) echo "API Error: 529 Overloaded."; exit 1 ;;
 esac
 `, { mode: 0o755 });
+
+delete process.env.CLAUDE_PROBE_MODEL;
 
 function pick(primary, secondary, active = 'primary') {
   const output = path.join(dir, 'output');
@@ -30,6 +32,7 @@ function pick(primary, secondary, active = 'primary') {
       CLAUDE_CODE_OAUTH_TOKEN: primary,
       CLAUDE_CODE_OAUTH_TOKEN_B: secondary,
       CLAUDE_OAUTH_ACTIVE: active,
+      CLAUDE_PROBE_MODEL: process.env.CLAUDE_PROBE_MODEL || '',
     },
   });
   for (const token of [primary, secondary].filter(Boolean)) {
@@ -51,6 +54,14 @@ try {
   assert.strictEqual(pick('limited-a', 'busy-b'), 'busy-b slot=secondary-unprobed');
   assert.strictEqual(pick('revoked-a', 'revoked-b'), 'revoked-a slot=primary-unprobed');
   assert.strictEqual(pick('', ''), 'exit 1');
+
+  // The check asks the model the jobs use: Opus unless the caller says otherwise.
+  const asked = () => fs.readFileSync(path.join(dir, 'args'), 'utf8').trim().split('\n').pop();
+  pick('good-a', 'good-b');
+  assert(asked().includes('--model claude-opus-5-6 '), asked());
+  process.env.CLAUDE_PROBE_MODEL = 'claude-sonnet-5-6';
+  pick('good-a', 'good-b');
+  assert(asked().includes('--model claude-sonnet-5-6 '), asked());
   console.log('ok: oauth-pick-token');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });

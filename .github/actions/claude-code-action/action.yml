@@ -253,11 +253,11 @@ runs:
         INPUT_ALLOWED_TOOLS: ${{ inputs.allowed_tools }}
         INPUT_DISALLOWED_TOOLS: ${{ inputs.disallowed_tools }}
         INPUT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
-        CLAUDE_CODE_SUBAGENT_MODEL: claude-opus-5-6
+        CLAUDE_CODE_SUBAGENT_MODEL: ${{ inputs.model }}
         CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1"
-        ANTHROPIC_DEFAULT_OPUS_MODEL: claude-opus-5-6
-        ANTHROPIC_DEFAULT_SONNET_MODEL: claude-opus-5-6
-        ANTHROPIC_DEFAULT_HAIKU_MODEL: claude-opus-5-6
+        ANTHROPIC_DEFAULT_OPUS_MODEL: ${{ inputs.model }}
+        ANTHROPIC_DEFAULT_SONNET_MODEL: ${{ inputs.model }}
+        ANTHROPIC_DEFAULT_HAIKU_MODEL: ${{ inputs.model }}
       run: |
         echo "🚀 Running Claude Code with GitHub context..."
         
