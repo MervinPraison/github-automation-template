@@ -55,13 +55,13 @@ try {
   assert.strictEqual(pick('revoked-a', 'revoked-b'), 'revoked-a slot=primary-unprobed');
   assert.strictEqual(pick('', ''), 'exit 1');
 
-  // The check asks the model the jobs use: Opus unless the caller says otherwise.
+  // The check asks the model the jobs use: Sonnet unless the caller says otherwise.
   const asked = () => fs.readFileSync(path.join(dir, 'args'), 'utf8').trim().split('\n').pop();
   pick('good-a', 'good-b');
-  assert(asked().includes('--model claude-opus-5-6 '), asked());
-  process.env.CLAUDE_PROBE_MODEL = 'claude-sonnet-5-6';
-  pick('good-a', 'good-b');
   assert(asked().includes('--model claude-sonnet-5-6 '), asked());
+  process.env.CLAUDE_PROBE_MODEL = 'claude-opus-5-6';
+  pick('good-a', 'good-b');
+  assert(asked().includes('--model claude-opus-5-6 '), asked());
   console.log('ok: oauth-pick-token');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
