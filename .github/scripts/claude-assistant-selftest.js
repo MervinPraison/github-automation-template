@@ -346,8 +346,15 @@ function testModelInput(actionFile) {
     const wf = path.resolve(__dirname, '../workflows', file);
     if (!fs.existsSync(wf)) continue; // copy-mode layouts have no callables
     const text = fs.readFileSync(wf, 'utf8');
-    assert(`${file}: model input defaults to Opus`, /\n {6}model:\n(?: {8}.*\n)*? {8}default: claude-opus-5-6\n/.test(text));
+    assert(`${file}: model input defaults to Sonnet`, /\n {6}model:\n(?: {8}.*\n)*? {8}default: claude-sonnet-5-6\n/.test(text));
     assert(`${file}: passes the model input to Claude`, text.includes('\n          model: ${{ inputs.model }}\n'));
+    assert(`${file}: names no model besides the default`, text.match(/claude-(opus|sonnet|haiku)-[0-9-]*[0-9]/g).join() === 'claude-sonnet-5-6');
+    if (file !== 'claude-assistant-callable.yml') continue;
+    const counts = text.split('\n').filter((line) => line.includes("'SUB-AGENTS (required):"));
+    assert(`${file}: one_sub_agent is off unless a caller asks`, /\n {6}one_sub_agent:\n(?: {8}.*\n)*? {8}default: false\n/.test(text));
+    assert(`${file}: one_sub_agent swaps the at-least-10 rule for a single sub-agent`, counts.length === 2
+      && counts[0].includes("is_pr != 'true' && inputs.one_sub_agent && '") && counts[0].includes('exactly one sub-agent')
+      && counts[1].includes("is_pr != 'true' && !inputs.one_sub_agent && '") && counts[1].includes('at least 10 sub-agents'));
   }
 }
 

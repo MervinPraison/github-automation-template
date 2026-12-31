@@ -2,7 +2,7 @@
 
 Central **hub** for GitHub automation stacks. Target repos install **thin caller workflows** (~7 files + `gate-config.js`) that reference reusable workflows in this repo — the closest GitHub equivalent to GitLab `include:`.
 
-**Current version:** `v1.1.26` (hub mode, default)  
+**Current version:** `v1.1.27` (hub mode, default)  
 **Repo:** https://github.com/MervinPraison/github-automation-template (private)
 
 > **For agents and step-by-step rollout:** see [AGENTS.md](AGENTS.md)
@@ -230,7 +230,7 @@ A person can only start Claude if they could push the change themselves. Outside
 | Fork PR (including a deleted fork) | Automatic review, read-only: the fork's code is never checked out, Claude gets GitHub read tools plus one comment, and adds a security review. No automatic CI-fix or merge-conflict requests (Claude cannot push to a fork). A maintainer merges fork PRs |
 | Issue labelled `claude` by the triage App | Yes, including outsiders' issues (with untrusted-input rules) |
 
-The merge gate assessor (Opus) runs on PR content with an App token limited to contents/pull-requests read and issues write, and with web, notebook, subagent and GitHub MCP write tools denied. Its verdict counts only when posted by the gate's own App bot (`allowedTriageBots`, default `praisonai-triage-agent[bot]`) as a comment whose first line is `MERGE_GATE_VERDICT: APPROVE|BLOCK` (a comment carrying both is BLOCK); a verdict from anyone else is ignored, and the relay only reads Opus's own final answer, never text quoted from PR comments.
+The merge gate assessor (Sonnet unless the caller sets `model`) runs on PR content with an App token limited to contents/pull-requests read and issues write, and with web, notebook, subagent and GitHub MCP write tools denied. Its verdict counts only when posted by the gate's own App bot (`allowedTriageBots`, default `praisonai-triage-agent[bot]`) as a comment whose first line is `MERGE_GATE_VERDICT: APPROVE|BLOCK` (a comment carrying both is BLOCK); a verdict from anyone else is ignored, and the relay only reads Opus's own final answer, never text quoted from PR comments.
 
 Scripts that run after a PR branch is checked out load `gate-config.js` from a copy of the default branch taken before the fetch, never from the PR.
 
@@ -243,7 +243,7 @@ A PR is **outsider-origin** when anything it was built from came from someone wi
 | Layer | What it does |
 |-------|--------------|
 | Prompt rules | Claude treats outsider text as data, keeps the change to a minimal source+test fix, and stops for a maintainer if CI, dependencies, build, network, exec or secrets would change |
-| Independent security review | A second Opus run with GitHub read tools only reviews the diff against a 10-point threat checklist (`.github/prompts/outsider-security-review.md`) plus deterministic risk flags |
+| Independent security review | A second model run with GitHub read tools only reviews the diff against a 10-point threat checklist (`.github/prompts/outsider-security-review.md`) plus deterministic risk flags |
 | Same-run verdict | `merge-only` decides from an artifact of its own run (merge verdict, security verdict, reviewed HEAD), never from PR comments; the merge pins the SHA |
 | Hard limits | Changes to `.github/`, manifests, lockfiles, build/install files, `conftest.py`, `.pth`, shell scripts or Claude Code config need a maintainer's approving review on that exact commit |
 | No PR code next to secrets | The merge gate never checks out a PR; the assistant refuses PRs that change `.claude/`, `.mcp.json` or `CLAUDE.md`, runs Claude with `--setting-sources user --strict-mcp-config`, and does its `GH_TOKEN` steps on a fresh runner from the recorded trusted commit |

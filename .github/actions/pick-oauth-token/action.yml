@@ -14,7 +14,7 @@ inputs:
   model:
     description: Model the check asks, the same one the jobs use
     required: false
-    default: claude-opus-5-6
+    default: claude-sonnet-5-6
 outputs:
   token:
     description: Selected OAuth token
